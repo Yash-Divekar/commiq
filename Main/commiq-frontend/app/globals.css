@@ -1,0 +1,380 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --builder-properties-pannel-width: 350px;
+}
+
+:root {
+  --radius: 0.625rem;
+  --header-height: 80px;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --builder-properties-pannel-width: 350px;
+}
+
+.dark {
+  --background: #0a0e12;
+  --foreground: #f5f7fa;
+  --card: #141820;
+  --card-foreground: #f5f7fa;
+  --popover: #141820;
+  --popover-foreground: #f5f7fa;
+  --primary: #1ed760;
+  --primary-foreground: #0a0e12;
+  --secondary: #1db954;
+  --secondary-foreground: #0a0e12;
+  --muted: #2a3142;
+  --muted-foreground: #a0aac0;
+  --accent: #1ed760;
+  --accent-foreground: #0a0e12;
+  --destructive: #ff4757;
+  --border: #1f2937;
+  --input: #141820;
+  --ring: #1ed760;
+  --chart-1: #1ed760;
+  --chart-2: #00d4ff;
+  --chart-3: #ff6b6b;
+  --chart-4: #4ecdc4;
+  --chart-5: #ffa502;
+  --sidebar: #0f1419;
+  --sidebar-foreground: #f5f7fa;
+  --sidebar-primary: #1ed760;
+  --sidebar-primary-foreground: #0a0e12;
+  --sidebar-accent: #1f2937;
+  --sidebar-accent-foreground: #f5f7fa;
+  --sidebar-border: #1f2937;
+  --sidebar-ring: #1ed760;
+  --builder-properties-pannel-width: 350px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer base {
+  :root {
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+  }
+
+  .dark {
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.439 0 0);
+  }
+}
+
+/* Keep the desktop sidebar positioned below the fixed header */
+@media (min-width: 768px) {
+  [data-slot="sidebar-container"] {
+    top: var(--header-height) !important;
+    height: calc(100vh - var(--header-height)) !important;
+  }
+}
+
+/* Clerk Component Dark Mode Styling */
+.dark .cl-card {
+  background-color: #111419 !important;
+  color: #f5f7fa !important;
+}
+
+.dark .cl-headerTitle {
+  color: #f5f7fa !important;
+}
+
+.dark .cl-headerSubtitle {
+  color: #d1d5db !important;
+}
+
+/* Form labels and descriptions */
+.dark .cl-formFieldLabel,
+.dark .cl-formFieldHint,
+.dark .cl-fieldLabel {
+  color: #f5f7fa !important;
+}
+
+/* Form inputs */
+.dark .cl-formFieldInput,
+.dark .cl-input,
+.dark input,
+.dark textarea {
+  background-color: #0a0e12 !important;
+  color: #f5f7fa !important;
+  border-color: #21262d !important;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder,
+.dark .cl-formFieldInput::placeholder {
+  color: #6b7280 !important;
+  opacity: 1 !important;
+}
+
+/* Buttons */
+.dark .cl-button,
+.dark button[type="submit"] {
+  background-color: #2563eb !important;
+  color: white !important;
+}
+
+.dark .cl-button:hover,
+.dark button[type="submit"]:hover {
+  background-color: #1d4ed8 !important;
+}
+
+/* Links and dividers */
+.dark .cl-dividerText {
+  color: #d1d5db !important;
+}
+
+.dark .cl-footerActionLink {
+  color: #60a5fa !important;
+}
+
+.dark .cl-footerActionLink:hover {
+  text-decoration: underline;
+}
+
+/* Social buttons */
+.dark .cl-socialButtonsBlockButton {
+  background-color: #0f1419 !important;
+  border-color: #21262d !important;
+  color: #f5f7fa !important;
+}
+
+.dark .cl-socialButtonsBlockButton:hover {
+  background-color: #161b22 !important;
+}
+
+/* Divider line */
+.dark .cl-dividerLine {
+  background-color: #21262d !important;
+}
+
+/* UserButton Dropdown Menu Dark Mode */
+.dark .cl-popoverBox {
+  background-color: #111419 !important;
+  border-color: #21262d !important;
+}
+
+.dark .cl-popoverCard {
+  background-color: #0f1419 !important;
+}
+
+.dark .cl-userPreview {
+  background-color: #0f1419 !important;
+  border-bottom-color: #21262d !important;
+}
+
+.dark .cl-userPreviewMainIdentifier {
+  color: #f5f7fa !important;
+}
+
+.dark .cl-userPreviewSecondaryIdentifier {
+  color: #d1d5db !important;
+}
+
+.dark .cl-menuButton,
+.dark .cl-userMenuAction {
+  color: #f5f7fa !important;
+}
+
+.dark .cl-menuButton:hover,
+.dark .cl-userMenuAction:hover {
+  background-color: #21262d !important;
+  color: #f5f7fa !important;
+}
+
+.dark .cl-menuButton:active,
+.dark .cl-userMenuAction:active {
+  background-color: #161b22 !important;
+}
+
+/* ============================================================================
+   Modern Scrollbar Styles
+   ============================================================================ */
+
+/* Thin scrollbar utility class */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted-foreground) transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 10px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: var(--muted-foreground);
+  border-radius: 10px;
+  opacity: 0.5;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: var(--foreground);
+  opacity: 0.8;
+}
+
+/* Hide scrollbar but keep functionality */
+.scrollbar-hidden {
+  scrollbar-width: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+/* Auto-hide scrollbar (shows on hover) */
+.scrollbar-auto::-webkit-scrollbar-thumb {
+  background: transparent;
+  transition: background 0.3s ease;
+}
+
+.scrollbar-auto:hover::-webkit-scrollbar-thumb {
+  background: var(--muted-foreground);
+}
+
+/* Dark mode specific scrollbar */
+.dark .scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgba(160, 170, 192, 0.3);
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: rgba(160, 170, 192, 0.6);
+}
+
+/* Global scrollbar for body/main */
+:root {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+}
+
+.dark {
+  scrollbar-color: rgba(160, 170, 192, 0.3) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.35);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(160, 170, 192, 0.3);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(160, 170, 192, 0.5);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}

@@ -1,0 +1,44 @@
+{
+  "name": "backend-new",
+  "version": "1.0.0",
+  "description": "Backend API with Node.js, TypeScript, Prisma (Postgres + Mongo), Clerk, and service-repository pattern.",
+  "type": "module",
+  "main": "./dist/server.js",
+  "scripts": {
+    "dev": "prisma migrate deploy --schema=prisma/postgres/schema.prisma && tsx watch ./src/server.ts",
+    "build": "prisma migrate deploy --schema=prisma/postgres/schema.prisma && prisma generate --schema=prisma/postgres/schema.prisma && tsc",
+    "start": "prisma migrate deploy --schema=prisma/postgres/schema.prisma && node ./dist/server.js",
+    "prisma:pg:migrate": "prisma migrate dev --schema=prisma/postgres/schema.prisma",
+    "prisma:pg:generate": "prisma generate --schema=prisma/postgres/schema.prisma",
+    "prisma:pg:deploy": "prisma migrate deploy --schema=prisma/postgres/schema.prisma",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:seed:admin": "tsx prisma/seed-admin.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@clerk/express": "^1.7.53",
+    "@prisma/adapter-pg": "^7.0.1",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "morgan": "^1.10.1",
+    "pg": "^8.16.3",
+    "prisma": "^7.0.1",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@prisma/client": "^7.0.1",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.5",
+    "@types/morgan": "^1.9.10",
+    "@types/node": "^24.10.1",
+    "@types/pg": "^8.15.6",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,815 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum PermissionScope {
+  SYSTEM
+  ORGANISATION
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+  PAUSED
+}
+
+enum BillingInterval {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  LIFETIME
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum TransactionType {
+  PAYMENT
+  REFUND
+  CREDIT
+  ADJUSTMENT
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  INVITE
+  ROLE_CHANGE
+  PERMISSION_CHANGE
+  SUBSCRIPTION_CHANGE
+  IMPERSONATE
+}
+
+// =============================================================================
+// RBAC - PERMISSIONS & ROLES
+// =============================================================================
+
+model Permission {
+  id          String          @id @default(cuid())
+  name        String          @unique // e.g., "contact:create", "system:org:delete"
+  displayName String          // Human readable: "Create Contacts"
+  description String?
+  scope       PermissionScope // SYSTEM or ORGANISATION
+  module      String          // Grouping: "contacts", "campaigns", "billing"
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  rolePermissions       RolePermission[]
+  systemRolePermissions SystemRolePermission[]
+
+  @@index([scope])
+  @@index([module])
+}
+
+model Role {
+  id             String        @id @default(cuid())
+  name           String        // "owner", "admin", "Sales Manager", "soft_cm3abc123"
+  displayName    String?       // Human readable (null for soft roles)
+  description    String?
+  level          Int           @default(100) // Lower = more powerful (owner:1, admin:2, etc.)
+  isSystem       Boolean       @default(false) // true = CommIQ predefined, immutable
+  isSoft         Boolean       @default(false) // true = auto-generated, invisible to org
+  organisationId String?       // null = global system role, set = org-specific
+  organisation   Organisation? @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+  invitations     Invitation[]
+
+  @@unique([name, organisationId]) // Role name unique within org (or globally if null)
+  @@index([organisationId])
+  @@index([isSystem])
+  @@index([isSoft])
+}
+
+model RolePermission {
+  id           String   @id @default(cuid())
+  roleId       String
+  role         Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedAt    DateTime @default(now())
+  grantedById  String?  // User or SystemUser who assigned this permission
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+}
+
+model UserRole {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId     String
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  isPrimary  Boolean  @default(false) // User's main display role
+  assignedAt DateTime @default(now())
+  assignedById String? // Who assigned this role
+
+  @@unique([userId, roleId])
+  @@index([userId])
+  @@index([roleId])
+}
+
+// =============================================================================
+// SYSTEM ADMIN (CommIQ Staff)
+// =============================================================================
+
+model SystemRole {
+  id          String   @id @default(cuid())
+  name        String   @unique // "system_superadmin", "system_admin", etc.
+  displayName String
+  description String?
+  level       Int      @default(100) // Lower = more powerful
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  systemRolePermissions SystemRolePermission[]
+  systemUsers           SystemUser[]
+}
+
+model SystemRolePermission {
+  id           String     @id @default(cuid())
+  systemRoleId String
+  systemRole   SystemRole @relation(fields: [systemRoleId], references: [id], onDelete: Cascade)
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedAt    DateTime   @default(now())
+
+  @@unique([systemRoleId, permissionId])
+  @@index([systemRoleId])
+  @@index([permissionId])
+}
+
+model SystemUser {
+  id           String     @id @default(cuid())
+  clerkUserId  String     @unique  // Clerk handles authentication
+  email        String     @unique
+  firstName    String?
+  lastName     String?
+  systemRoleId String
+  systemRole   SystemRole @relation(fields: [systemRoleId], references: [id])
+  authProvider String     @default("email_password")
+  authIdentities Json?
+  isActive     Boolean    @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([systemRoleId])
+}
+
+// =============================================================================
+// ORGANISATION & USERS
+// =============================================================================
+
+model Organisation {
+  id                  String       @id @default(cuid())
+  organisationName    String
+  gstinOrPan          String?      @map("gstin_pan")
+  ownerDetails        Json?
+  contactInfo         Json?
+  clerkOrganisationId String?      @unique
+  websiteUrl          String?
+  privacyPolicyUrl    String?
+  termsOfServiceUrl   String?
+  typeOfBusiness      String?
+  metadata            Json?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  // Foreign Keys
+  bankDetailsId       String?      @unique
+  bankDetails         BankDetails? @relation(fields: [bankDetailsId], references: [id])
+  activeSubscriptionId String?     @unique
+  activeSubscription  Subscription? @relation("ActiveSubscription", fields: [activeSubscriptionId], references: [id])
+
+  // Relations
+  users               User[]
+  roles               Role[]          // Custom roles created by this organisation
+  subscriptions       Subscription[]  @relation("OrganisationSubscriptions") // Subscription history
+  transactions        Transaction[]
+  invitations         Invitation[]
+  auditLogs           AuditLog[]
+  
+  // Workflow system relations
+  whatsappPhoneNumbers WhatsAppPhoneNumber[]
+  workflows           WorkflowDefinition[]
+  workflowExecutions  WorkflowExecution[]
+}
+
+model User {
+  id              String      @id @default(cuid())
+  clerkUserId     String      @unique  // Clerk handles authentication
+  email           String      @unique
+  phoneNumber     String?     @unique
+
+  firstName       String?
+  lastName        String?
+  gender          String?
+  dob             DateTime?
+  whatsappNumber  String?
+  authProvider    String      @default("email_password")
+  authIdentities  Json?
+
+  lastLogin       DateTime?
+  lastLogout      DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  organisationId  String
+  organisation    Organisation @relation(fields: [organisationId], references: [id])
+
+  userRoles       UserRole[]  // Roles assigned to this user
+  invitationsSent Invitation[] @relation("InvitedBy")
+  auditLogs       AuditLog[]   @relation("AuditUser")
+  createdWorkflows WorkflowDefinition[] @relation("WorkflowCreator")
+}
+
+// =============================================================================
+// BANK DETAILS
+// =============================================================================
+
+model BankDetails {
+  id              String   @id @default(cuid())
+  accountName     String
+  accountNumber   String
+  bankName        String
+  ifscCode        String?  // India
+  swiftCode       String?  // International
+  routingNumber   String?  // US
+  branchName      String?
+  accountType     String?  // savings, current, etc.
+  isPrimary       Boolean  @default(true)
+  isVerified      Boolean  @default(false)
+  metadata        Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organisation    Organisation?
+}
+
+// =============================================================================
+// SUBSCRIPTION & BILLING
+// =============================================================================
+
+model SubscriptionPlan {
+  id              String          @id @default(cuid())
+  name            String          @unique // "free", "starter", "pro", "enterprise"
+  displayName     String          // "Free", "Starter", "Pro", "Enterprise"
+  description     String?
+  
+  // Pricing
+  priceMonthly    Decimal?        @db.Decimal(10, 2)
+  priceYearly     Decimal?        @db.Decimal(10, 2)
+  currency        String          @default("INR")
+  
+  // Features & Limits (JSON for flexibility)
+  features        Json?           // { "whatsapp": true, "sms": true, "email": true }
+  limits          Json?           // { "maxUsers": 5, "maxContacts": 1000, "maxCampaigns": 10 }
+  
+  // Plan metadata
+  trialDays       Int             @default(0)
+  isActive        Boolean         @default(true)
+  isPublic        Boolean         @default(true) // Show on pricing page
+  sortOrder       Int             @default(0)
+  
+  // Stripe/Razorpay integration
+  stripeProductId String?         @unique
+  stripePriceIdMonthly String?
+  stripePriceIdYearly  String?
+  razorpayPlanId  String?         @unique
+  
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  subscriptions   Subscription[]
+
+  @@index([isActive])
+  @@index([isPublic])
+}
+
+model Subscription {
+  id                  String             @id @default(cuid())
+  
+  // Plan reference
+  planId              String
+  plan                SubscriptionPlan   @relation(fields: [planId], references: [id])
+  
+  // Organisation (subscription history relation)
+  organisationId      String
+  organisation        Organisation       @relation("OrganisationSubscriptions", fields: [organisationId], references: [id], onDelete: Cascade)
+  
+  // Status
+  status              SubscriptionStatus @default(TRIALING)
+  billingInterval     BillingInterval    @default(MONTHLY)
+  
+  // Dates
+  startDate           DateTime           @default(now())
+  endDate             DateTime?
+  trialEndsAt         DateTime?
+  cancelledAt         DateTime?
+  pausedAt            DateTime?
+  
+  // Billing
+  currentPeriodStart  DateTime?
+  currentPeriodEnd    DateTime?
+  nextBillingDate     DateTime?
+  
+  // Payment gateway references
+  stripeSubscriptionId String?           @unique
+  razorpaySubscriptionId String?         @unique
+  
+  // Cancellation
+  cancelReason        String?
+  cancelAtPeriodEnd   Boolean            @default(false)
+  
+  metadata            Json?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  // Active subscription relation (one-to-one)
+  activeForOrganisation Organisation?    @relation("ActiveSubscription")
+  
+  transactions        Transaction[]
+
+  @@index([organisationId])
+  @@index([planId])
+  @@index([status])
+}
+
+model Transaction {
+  id                String            @id @default(cuid())
+  
+  // References
+  subscriptionId    String?
+  subscription      Subscription?     @relation(fields: [subscriptionId], references: [id])
+  organisationId    String
+  organisation      Organisation      @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  
+  // Transaction details
+  type              TransactionType   @default(PAYMENT)
+  status            TransactionStatus @default(PENDING)
+  
+  // Amount
+  amount            Decimal           @db.Decimal(10, 2)
+  currency          String            @default("INR")
+  taxAmount         Decimal?          @db.Decimal(10, 2)
+  totalAmount       Decimal           @db.Decimal(10, 2)
+  
+  // Payment gateway
+  paymentMethod     String?           // "card", "upi", "netbanking"
+  paymentGateway    String?           // "stripe", "razorpay"
+  gatewayTransactionId String?        @unique
+  gatewayResponse   Json?
+  
+  // Invoice
+  invoiceNumber     String?           @unique
+  invoiceUrl        String?
+  
+  // Refund details (if applicable)
+  refundedAmount    Decimal?          @db.Decimal(10, 2)
+  refundReason      String?
+  refundedAt        DateTime?
+  
+  // Dates
+  paidAt            DateTime?
+  failedAt          DateTime?
+  
+  metadata          Json?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([organisationId])
+  @@index([subscriptionId])
+  @@index([status])
+  @@index([type])
+}
+
+// =============================================================================
+// INVITATION
+// =============================================================================
+
+model Invitation {
+  id              String       @id @default(cuid())
+  email           String
+  
+  // Organisation
+  organisationId  String
+  organisation    Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  
+  // Role to assign on acceptance
+  roleId          String?
+  role            Role?        @relation(fields: [roleId], references: [id])
+  
+  // Invited by
+  invitedById     String?
+  invitedBy       User?        @relation("InvitedBy", fields: [invitedById], references: [id])
+  
+  // Token & Status
+  token           String       @unique @default(cuid())
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  revokedAt       DateTime?
+  
+  metadata        Json?
+  createdAt       DateTime     @default(now())
+
+  @@unique([email, organisationId]) // One pending invite per email per org
+  @@index([organisationId])
+  @@index([token])
+}
+
+// =============================================================================
+// AUDIT LOG
+// =============================================================================
+
+model AuditLog {
+  id              String       @id @default(cuid())
+  
+  // Who performed the action
+  userId          String?
+  user            User?        @relation("AuditUser", fields: [userId], references: [id])
+  systemUserId    String?      // If action by system admin
+  
+  // What organisation (for tenant-scoped logs)
+  organisationId  String?
+  organisation    Organisation? @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  
+  // Action details
+  action          AuditAction
+  resource        String       // "user", "role", "subscription", etc.
+  resourceId      String?      // ID of affected resource
+  
+  // Change details
+  oldValue        Json?        // Previous state
+  newValue        Json?        // New state
+  description     String?      // Human readable description
+  
+  // Context
+  ipAddress       String?
+  userAgent       String?
+  
+  createdAt       DateTime     @default(now())
+
+  @@index([organisationId])
+  @@index([userId])
+  @@index([action])
+  @@index([resource])
+  @@index([createdAt])
+}
+
+// =============================================================================
+// WORKFLOW AUTOMATION SYSTEM
+// =============================================================================
+
+enum WorkflowStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum WorkflowMode {
+  STATELESS   // Each message independent, button ID routing
+  STATEFUL    // Maintains conversation session
+}
+
+enum TriggerType {
+  LITERAL       // Exact match (case insensitive)
+  STARTS_WITH   // Message starts with pattern
+  ENDS_WITH     // Message ends with pattern
+  CONTAINS      // Pattern appears anywhere
+  REGEX         // Regular expression match
+  DASHBOARD     // Dashboard-initiated event (approval, manual trigger)
+}
+
+enum MessageType {
+  // Basic message types
+  TEXT
+  IMAGE
+  VIDEO
+  DOCUMENT
+  AUDIO
+  STICKER
+  LOCATION
+  CONTACT
+  REACTION
+  
+  // Meta template messages
+  TEMPLATE
+  
+  // Interactive messages
+  INTERACTIVE
+  
+  // WhatsApp Flows
+  FLOW
+}
+
+enum InteractiveSubtype {
+  REPLY_BUTTON      // Quick reply buttons (max 3)
+  LIST              // List menu (max 10 items)
+  CTA_URL           // Call-to-action buttons (max 2)
+  PRODUCT           // Product message
+  PRODUCT_LIST      // Product list
+  LOCATION_REQUEST  // Request location
+  ADDRESS_MESSAGE   // Request address
+  CATALOG           // Catalog message
+}
+
+enum HeaderType {
+  TEXT
+  IMAGE
+  VIDEO
+  DOCUMENT
+}
+
+enum ActionType {
+  REPLY          // User reply (button/text)
+  NAVIGATE       // Direct navigation (no user input)
+  CTA_URL        // External URL button
+  FLOW           // WhatsApp Flow
+  LIST_ITEM      // List selection
+  LINK_WORKFLOW  // Link to another workflow
+}
+
+// WhatsApp Phone Numbers (multi-number support per org)
+model WhatsAppPhoneNumber {
+  id                  String        @id @default(cuid())
+  
+  // Organization
+  organisationId      String
+  organisation        Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  
+  // Meta credentials
+  phoneNumberId       String        @unique  // Meta's phone number ID
+  phoneNumber         String                 // Display number (e.g., +1234567890)
+  displayName         String?                // Business name
+  businessAccountId   String
+  accessToken         String                 // Encrypted
+  webhookVerifyToken  String?                // Encrypted
+  
+  // Status
+  isActive            Boolean       @default(true)
+  isVerified          Boolean       @default(false)
+  lastVerifiedAt      DateTime?
+  
+  // API version
+  apiVersion          String        @default("v21.0")
+  
+  metadata            Json?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  
+  // Relations
+  workflows           WorkflowDefinition[]
+  executions          WorkflowExecution[]
+  
+  @@index([organisationId])
+  @@index([phoneNumberId])
+  @@index([isActive])
+}
+
+// Workflow Definition (root entity)
+model WorkflowDefinition {
+  id                  String        @id @default(cuid())
+  
+  // Metadata
+  name                String
+  description         String?
+  language            String        @default("en")
+  version             String        @default("1.0")
+  status              WorkflowStatus @default(DRAFT)
+  
+  // Workflow execution mode
+  mode                WorkflowMode  @default(STATELESS)
+  
+  // Visual customization
+  icon                String?       // Icon identifier (e.g., 'bot', 'zap')
+  color               String?       // Hex color code (e.g., '#3b82f6')
+  
+  // Multi-tenant
+  organisationId      String
+  organisation        Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  
+  // Multi-number support - which phone number hosts this workflow
+  phoneNumberId       String?
+  phoneNumber         WhatsAppPhoneNumber? @relation(fields: [phoneNumberId], references: [id], onDelete: SetNull)
+  
+  // Audit
+  createdById         String?
+  createdBy           User?                   @relation("WorkflowCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  
+  // Metadata (stores previewImageUrl, treeDepth, etc.)
+  metadata            Json?
+  
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  publishedAt         DateTime?
+  archivedAt          DateTime?
+  
+  // Relations
+  triggers            WorkflowTrigger[]
+  messageNodes        MessageNode[]
+  actions             Action[]
+  executions          WorkflowExecution[]
+  
+  @@index([organisationId])
+  @@index([phoneNumberId])
+  @@index([status])
+  @@index([mode])
+  @@index([createdAt])
+}
+
+// Workflow Triggers
+model WorkflowTrigger {
+  id                  String        @id @default(cuid())
+  
+  workflowId          String
+  workflow            WorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  
+  type                TriggerType
+  pattern             String                 // Trigger text or regex pattern
+  priority            Int           @default(100) // Lower = higher priority
+  isActive            Boolean       @default(true)
+  
+  // Extra config (e.g., regex flags, dashboard event ID)
+  metadata            Json?
+  
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  
+  @@index([workflowId])
+  @@index([type])
+  @@index([isActive])
+}
+
+// Message Nodes (individual messages in workflow)
+model MessageNode {
+  id                  String        @id @default(cuid())
+  
+  workflowId          String
+  workflow            WorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  
+  // Message configuration
+  type                MessageType
+  subtype             InteractiveSubtype? // Only for INTERACTIVE type
+  
+  // Content fields
+  headerType          HeaderType?
+  headerData          String?      // URL for media or text content
+  bodyData            String?      // Main message text (4096 chars for text, 1024 for interactive)
+  footerData          String?      // Footer text (max 60 chars)
+  
+  // Type-specific metadata (flexible JSON)
+  extraMeta           Json?        // Buttons, list items, location coords, contact info, etc.
+  
+  // Validation status
+  validationStatus    String       @default("validating") // validating, valid, invalid
+  validationErrors    Json?        // Array of validation error objects
+  
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  
+  // Relations
+  outgoingActions     Action[]     @relation("SourceMessage")
+  incomingActions     Action[]     @relation("TargetMessage")
+  
+  @@index([workflowId])
+  @@index([type])
+}
+
+// Actions (connections between messages)
+model Action {
+  id                  String        @id @default(cuid())
+  
+  workflowId          String
+  workflow            WorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  
+  // Source message
+  fromMessageId       String
+  fromMessage         MessageNode   @relation("SourceMessage", fields: [fromMessageId], references: [id], onDelete: Cascade)
+  
+  // Target message (nullable to handle creation order)
+  toMessageId         String?
+  toMessage           MessageNode?  @relation("TargetMessage", fields: [toMessageId], references: [id], onDelete: SetNull)
+  
+  // Action configuration
+  actionType          ActionType
+  title               String        // Button text or action label
+  description         String?
+  
+  // Timing & ordering
+  delaySeconds        Float?        @default(0.0)
+  orderIndex          Int?          // For maintaining button/action order
+  
+  // Extra data (conditional routing, validation rules, etc.)
+  extraData           Json?
+  
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  
+  @@index([workflowId])
+  @@index([fromMessageId])
+  @@index([toMessageId])
+}
+
+// Workflow Execution State (tracks user conversations) - Stateless approach
+model WorkflowExecution {
+  id                  String        @id @default(cuid())
+  
+  // Context
+  organisationId      String
+  organisation        Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  
+  workflowId          String
+  workflow            WorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  
+  phoneNumberId       String
+  phoneNumber         WhatsAppPhoneNumber @relation(fields: [phoneNumberId], references: [id], onDelete: Cascade)
+  
+  // User identification
+  userPhoneNumber     String        // Customer's WhatsApp number
+  userName            String?       // Customer name (if available)
+  
+  // Execution state (stateless - rebuild on each message)
+  currentMessageId    String?       // Last message sent
+  executionState      Json?         // Variables, collected data, etc.
+  conversationHistory Json?         // Message trail for context
+  
+  // Status
+  status              String        // active, completed, abandoned, error
+  
+  // Timestamps
+  startedAt           DateTime      @default(now())
+  lastActivityAt      DateTime      @default(now())
+  completedAt         DateTime?
+  
+  // Customer data (will move to MongoDB later per compliance)
+  customerData        Json?         // Collected responses, form data, etc.
+  
+  @@index([organisationId])
+  @@index([workflowId])
+  @@index([phoneNumberId])
+  @@index([userPhoneNumber])
+  @@index([status])
+  @@index([lastActivityAt])
+  
+  @@unique([phoneNumberId, userPhoneNumber, workflowId, status])
+}
+
+// Meta API Transformation Config (System Admin UI Configuration)
+model MetaApiTransformConfig {
+  id                  String        @id @default(cuid())
+  
+  // Config metadata
+  messageType         MessageType
+  subtype             InteractiveSubtype?
+  apiVersion          String        // e.g., "v21.0", "v19.0"
+  
+  // Template with placeholders
+  transformTemplate   Json          // Template object with {{placeholder}} syntax
+  
+  // Field mappings
+  fieldMappings       Json          // Maps our fields to Meta API fields
+  
+  // Default values
+  defaultValues       Json?         // Fallback values if data missing
+  
+  // Validation rules
+  requiredFields      String[]      // Fields that must be present
+  
+  // Metadata
+  isActive            Boolean       @default(true)
+  description         String?
+  
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  
+  @@unique([messageType, subtype, apiVersion])
+  @@index([messageType])
+  @@index([isActive])
+}
